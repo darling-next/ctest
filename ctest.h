@@ -95,8 +95,16 @@ struct ctest {
 #define CTEST_IMPL_SECTION __attribute__ ((used, section (".ctest"), aligned(1)))
 #endif
 
+/* Discovery walks contiguous descriptors, not ASan-padded global objects.
+ * Only registration metadata is excluded; test code and buffers stay checked. */
+#if defined(__clang__)
+#define CTEST_IMPL_DESCRIPTOR __attribute__((no_sanitize("address")))
+#else
+#define CTEST_IMPL_DESCRIPTOR
+#endif
+
 #define CTEST_IMPL_STRUCT(sname, tname, tskip, tdata, tsetup, tteardown) \
-    static struct ctest CTEST_IMPL_TNAME(sname, tname) CTEST_IMPL_SECTION = { \
+    static struct ctest CTEST_IMPL_TNAME(sname, tname) CTEST_IMPL_SECTION CTEST_IMPL_DESCRIPTOR = { \
         #sname, \
         #tname, \
         { (ctest_nullary_run_func) CTEST_IMPL_FNAME(sname, tname) }, \
@@ -592,7 +600,7 @@ __attribute__((no_sanitize_address)) int ctest_main(int argc, const char *argv[]
     snprintf(results, sizeof(results), "RESULTS: %d tests (%d ok, %d failed, %d skipped) ran in %.1f ms",
              total, num_ok, num_fail, num_skip, (double)(t2 - t1)*1000.0/CLOCKS_PER_SEC);
     color_print(color, results);
-    return num_fail;
+    return total ? num_fail : 1;
 }
 
 #endif
